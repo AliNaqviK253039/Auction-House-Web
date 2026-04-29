@@ -1,0 +1,15 @@
+# Compiled Java classes
+*.class
+
+# Data files (generated at runtime)
+backend/src/data/
+
+# IDE files
+.idea/
+*.iml
+.vscode/
+*.swp
+
+# OS files
+Thumbs.db
+.DS_Store

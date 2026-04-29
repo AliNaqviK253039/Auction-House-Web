@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="AUREUM — Premium Auction House. Discover, bid, and win extraordinary collectibles, art, and luxury items.">
+    <title>AUREUM — Premium Auction House</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔨</text></svg>">
+</head>
+<body>
+
+<!-- Background Effects -->
+<div class="bg-particles"></div>
+<div class="floating-orb"></div>
+<div class="floating-orb"></div>
+<div class="floating-orb"></div>
+
+<!-- Toast Container -->
+<div class="toast-container" id="toastContainer"></div>
+
+<!-- ===== NAVBAR ===== -->
+<nav class="navbar" id="navbar">
+    <a class="nav-logo" onclick="navigateTo('home')">
+        <svg viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="2" y="2" width="32" height="32" rx="8" stroke="#d4a853" stroke-width="2" fill="none"/>
+            <text x="18" y="25" text-anchor="middle" font-size="20" fill="#d4a853" font-family="serif" font-weight="bold">A</text>
+        </svg>
+        <span>AUREUM</span>
+    </a>
+    <div class="nav-links" id="navLinks">
+        <a onclick="navigateTo('home')" class="active" data-page="home">Home</a>
+        <a onclick="navigateTo('auctions')" data-page="auctions">Auctions</a>
+        <a onclick="navigateTo('dashboard')" data-page="dashboard" id="navDashboard" class="hidden">Dashboard</a>
+    </div>
+    <div class="nav-actions" id="navActions">
+        <button class="btn btn-secondary btn-sm" onclick="showAuthModal('login')" id="btnLogin">Sign In</button>
+        <button class="btn btn-primary btn-sm" onclick="showAuthModal('register')" id="btnRegister">Join Now</button>
+        <div class="user-info hidden" id="userInfo">
+            <div class="user-avatar" id="userAvatar">A</div>
+            <div>
+                <div class="user-name" id="userName">User</div>
+                <div class="user-balance" id="userBalance">$0.00</div>
+            </div>
+            <button class="btn btn-secondary btn-sm" onclick="logout()" style="margin-left:8px">Logout</button>
+        </div>
+    </div>
+</nav>
+
+<!-- ===== AUTH MODAL ===== -->
+<div class="modal-overlay" id="authModal">
+    <div class="modal" style="max-width:440px">
+        <button class="modal-close" onclick="closeAuthModal()">&times;</button>
+        <!-- Login Form -->
+        <div id="loginForm">
+            <div class="modal-header">
+                <h2>Welcome Back</h2>
+                <p class="auth-subtitle" style="color:var(--text-secondary);margin-top:4px">Sign in to your AUREUM account</p>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-error" id="loginError"></div>
+                <div class="form-group">
+                    <label>Username</label>
+                    <input type="text" id="loginUsername" placeholder="Enter username">
+                </div>
+                <div class="form-group">
+                    <label>Password</label>
+                    <input type="password" id="loginPassword" placeholder="Enter password">
+                </div>
+                <button class="btn btn-primary" style="width:100%" onclick="handleLogin()">Sign In</button>
+                <div class="auth-toggle">Don't have an account? <a onclick="showAuthModal('register')">Create one</a></div>
+            </div>
+        </div>
+        <!-- Register Form -->
+        <div id="registerForm" class="hidden">
+            <div class="modal-header">
+                <h2>Create Account</h2>
+                <p class="auth-subtitle" style="color:var(--text-secondary);margin-top:4px">Join the world's premier auction house</p>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-error" id="registerError"></div>
+                <div class="form-group">
+                    <label>Full Name</label>
+                    <input type="text" id="regFullName" placeholder="John Doe">
+                </div>
+                <div class="form-group">
+                    <label>Email</label>
+                    <input type="email" id="regEmail" placeholder="john@example.com">
+                </div>
+                <div class="form-group">
+                    <label>Username</label>
+                    <input type="text" id="regUsername" placeholder="Choose a username">
+                </div>
+                <div class="form-group">
+                    <label>Password</label>
+                    <input type="password" id="regPassword" placeholder="Create a password">
+                </div>
+                <div class="form-group">
+                    <label>I want to</label>
+                    <select id="regRole">
+                        <option value="bidder">Bid on items</option>
+                        <option value="seller">Sell items</option>
+                    </select>
+                </div>
+                <button class="btn btn-primary" style="width:100%" onclick="handleRegister()">Create Account</button>
+                <div class="auth-toggle">Already have an account? <a onclick="showAuthModal('login')">Sign in</a></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ===== ITEM DETAIL MODAL ===== -->
+<div class="modal-overlay" id="itemModal">
+    <div class="modal" style="max-width:640px">
+        <button class="modal-close" onclick="closeItemModal()">&times;</button>
+        <img class="detail-image" id="detailImage" src="" alt="">
+        <div class="detail-info">
+            <div class="detail-category" id="detailCategory"></div>
+            <h2 id="detailTitle"></h2>
+            <p class="detail-desc" id="detailDesc"></p>
+            <div class="bid-section" id="bidSection">
+                <div class="bid-current">
+                    <div><span class="label">Current Bid</span></div>
+                    <div class="value" id="detailCurrentBid">$0</div>
+                </div>
+                <div style="display:flex;justify-content:space-between;margin-bottom:1rem">
+                    <div><span class="label" style="color:var(--text-secondary);font-size:0.8rem">Starting Price: </span><span id="detailStartPrice" style="font-weight:600">$0</span></div>
+                    <div><span class="label" style="color:var(--text-secondary);font-size:0.8rem">Total Bids: </span><span id="detailTotalBids" style="font-weight:600">0</span></div>
+                </div>
+                <div><span class="label" style="color:var(--text-secondary);font-size:0.8rem">Time Remaining: </span><span id="detailTimeLeft" style="font-weight:600;color:var(--success)"></span></div>
+                <div class="bid-input-row" style="margin-top:1rem" id="bidInputRow">
+                    <input type="number" id="bidAmount" placeholder="Enter bid amount">
+                    <button class="btn btn-primary" onclick="handlePlaceBid()">Place Bid</button>
+                </div>
+                <div class="alert alert-error" id="bidError" style="margin-top:0.75rem"></div>
+            </div>
+            <h3 style="margin-bottom:0.75rem;font-family:'Playfair Display',serif">Bid History</h3>
+            <div class="bid-history" id="bidHistory">
+                <p style="color:var(--text-secondary);font-size:0.85rem">No bids yet. Be the first!</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ===== CREATE ITEM MODAL ===== -->
+<div class="modal-overlay" id="createItemModal">
+    <div class="modal" style="max-width:540px">
+        <button class="modal-close" onclick="closeCreateModal()">&times;</button>
+        <div class="modal-header"><h2>List New Item</h2></div>
+        <div class="modal-body">
+            <div class="alert alert-error" id="createError"></div>
+            <div class="form-group">
+                <label>Title</label>
+                <input type="text" id="createTitle" placeholder="e.g. Vintage Rolex Watch">
+            </div>
+            <div class="form-group">
+                <label>Description</label>
+                <textarea id="createDesc" placeholder="Describe your item in detail..."></textarea>
+            </div>
+            <div class="form-group">
+                <label>Category</label>
+                <select id="createCategory">
+                    <option value="Art">Art</option>
+                    <option value="Watches">Watches</option>
+                    <option value="Jewelry">Jewelry</option>
+                    <option value="Automobiles">Automobiles</option>
+                    <option value="Antiques">Antiques</option>
+                    <option value="Books">Books</option>
+                    <option value="Other">Other</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Image URL</label>
+                <input type="text" id="createImage" placeholder="https://...">
+            </div>
+            <div class="form-group">
+                <label>Starting Price ($)</label>
+                <input type="number" id="createPrice" placeholder="1000" min="1">
+            </div>
+            <div class="form-group">
+                <label>Duration</label>
+                <select id="createDuration">
+                    <option value="86400000">1 Day</option>
+                    <option value="259200000">3 Days</option>
+                    <option value="604800000" selected>7 Days</option>
+                    <option value="1209600000">14 Days</option>
+                </select>
+            </div>
+            <button class="btn btn-primary" style="width:100%" onclick="handleCreateItem()">List Item for Auction</button>
+        </div>
+    </div>
+</div>
+
+<!-- ===== HOME PAGE ===== -->
+<div class="page active" id="page-home">
+    <section class="hero">
+        <div class="hero-content">
+            <div class="gavel-3d" id="gavel3d">
+                <div class="gavel-scene" id="gavelScene">
+                    <div class="gavel-face">🔨</div>
+                    <div class="gavel-face">💎</div>
+                    <div class="gavel-face">🏆</div>
+                    <div class="gavel-face">👑</div>
+                </div>
+            </div>
+            <div class="hero-badge"><div class="dot"></div> Live Auctions Active Now</div>
+            <h1>Where Extraordinary Meets Opportunity</h1>
+            <p>Discover rare collectibles, fine art, and luxury items. Bid with confidence on the world's most prestigious auction platform.</p>
+            <div class="hero-buttons">
+                <button class="btn btn-primary" onclick="navigateTo('auctions')">Explore Auctions</button>
+                <button class="btn btn-secondary" onclick="showAuthModal('register')">Create Account</button>
+            </div>
+        </div>
+    </section>
+
+    <div class="stats-bar" id="statsBar">
+        <div class="stat-card tilt-card">
+            <div class="stat-number" id="statUsers">0</div>
+            <div class="stat-label">Active Members</div>
+        </div>
+        <div class="stat-card tilt-card">
+            <div class="stat-number" id="statItems">0</div>
+            <div class="stat-label">Total Auctions</div>
+        </div>
+        <div class="stat-card tilt-card">
+            <div class="stat-number" id="statBids">0</div>
+            <div class="stat-label">Bids Placed</div>
+        </div>
+        <div class="stat-card tilt-card">
+            <div class="stat-number" id="statValue">$0</div>
+            <div class="stat-label">Active Value</div>
+        </div>
+    </div>
+
+    <section class="section">
+        <div class="section-header">
+            <h2>Featured Auctions</h2>
+            <div class="gold-line"></div>
+            <p>Hand-picked extraordinary items currently live</p>
+        </div>
+        <div class="cards-grid" id="featuredGrid"></div>
+    </section>
+</div>
+
+<!-- ===== AUCTIONS PAGE ===== -->
+<div class="page" id="page-auctions">
+    <section class="section" style="padding-top:100px">
+        <div class="section-header">
+            <h2>All Auctions</h2>
+            <div class="gold-line"></div>
+            <p>Browse our complete collection of active and past auctions</p>
+        </div>
+        <div class="category-filter" id="categoryFilter">
+            <span class="cat-pill active" onclick="filterCategory('all')">All</span>
+            <span class="cat-pill" onclick="filterCategory('Art')">Art</span>
+            <span class="cat-pill" onclick="filterCategory('Watches')">Watches</span>
+            <span class="cat-pill" onclick="filterCategory('Jewelry')">Jewelry</span>
+            <span class="cat-pill" onclick="filterCategory('Automobiles')">Automobiles</span>
+            <span class="cat-pill" onclick="filterCategory('Antiques')">Antiques</span>
+            <span class="cat-pill" onclick="filterCategory('Books')">Books</span>
+        </div>
+        <div class="cards-grid" id="auctionsGrid"></div>
+    </section>
+</div>
+
+<!-- ===== DASHBOARD PAGE ===== -->
+<div class="page" id="page-dashboard">
+    <section class="section dashboard">
+        <div class="section-header">
+            <h2>Dashboard</h2>
+            <div class="gold-line"></div>
+            <p id="dashWelcome">Welcome back!</p>
+        </div>
+        <div class="dash-grid" id="dashStats"></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1.5rem">
+            <h3 style="font-family:'Playfair Display',serif;font-size:1.4rem" id="dashSectionTitle">My Listings</h3>
+            <button class="btn btn-primary btn-sm" onclick="showCreateModal()" id="btnCreateItem">+ List New Item</button>
+        </div>
+        <div class="cards-grid" id="dashGrid"></div>
+    </section>
+</div>
+
+<!-- Footer -->
+<footer class="footer">
+    <div class="footer-brand">AUREUM</div>
+    <p>&copy; 2026 Aureum Auction House. All rights reserved.</p>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>
