@@ -4,10 +4,13 @@
  */
 
 const API = 'http://localhost:5500/api';
+// Replace with your Google Cloud Console OAuth 2.0 Client ID
+const GOOGLE_CLIENT_ID = '441987404667-k0pdesv3rlep8s93941fjkif79d44v5k.apps.googleusercontent.com';
 let currentUser = null;
 let allItems = [];
 let currentItemId = null;
 let activeCategory = 'all';
+let googleInitialized = false;
 
 // ==================== INITIALIZATION ====================
 document.addEventListener('DOMContentLoaded', () => {
@@ -99,6 +102,104 @@ async function handleRegister() {
             showAlert('registerError', data.error || 'Registration failed');
         }
     } catch (e) { showAlert('registerError', 'Server unavailable. Start the Java backend.'); }
+}
+
+// ==================== GOOGLE SIGN-IN ====================
+
+/**
+ * Initializes the Google Identity Services client.
+ * Called lazily when user clicks the Google button.
+ */
+function initGoogleSignIn() {
+    if (googleInitialized || !window.google) return false;
+    try {
+        google.accounts.id.initialize({
+            client_id: GOOGLE_CLIENT_ID,
+            callback: handleGoogleCredential,
+            auto_select: false,
+            cancel_on_tap_outside: true,
+        });
+        googleInitialized = true;
+        return true;
+    } catch (e) {
+        console.error('Google Sign-In init error:', e);
+        return false;
+    }
+}
+
+/**
+ * Triggers the Google Sign-In popup via GIS.
+ * Falls back to prompt if One Tap is not available.
+ */
+function triggerGoogleSignIn() {
+    if (!window.google || !window.google.accounts) {
+        showToast('Google Sign-In is loading. Please try again in a moment.', 'error');
+        return;
+    }
+    if (!googleInitialized) {
+        if (!initGoogleSignIn()) {
+            showToast('Could not initialize Google Sign-In. Check your Client ID.', 'error');
+            return;
+        }
+    }
+    // Use prompt() which shows the account chooser
+    google.accounts.id.prompt((notification) => {
+        if (notification.isNotDisplayed() || notification.isSkippedMoment()) {
+            // Fallback: render an inline button temporarily
+            const tempDiv = document.createElement('div');
+            tempDiv.id = 'g_id_temp';
+            tempDiv.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:9999;';
+            document.body.appendChild(tempDiv);
+            google.accounts.id.renderButton(tempDiv, {
+                theme: 'filled_black',
+                size: 'large',
+                shape: 'pill',
+                text: 'signin_with',
+                width: 300,
+            });
+            // Auto-click the rendered button
+            setTimeout(() => {
+                const btn = tempDiv.querySelector('div[role="button"]') || tempDiv.querySelector('iframe');
+                if (btn) btn.click();
+            }, 300);
+            // Clean up after a delay
+            setTimeout(() => { if (tempDiv.parentNode) tempDiv.remove(); }, 30000);
+        }
+    });
+}
+
+/**
+ * Callback when Google returns the credential (ID token).
+ * Sends it to our Java backend for verification.
+ */
+async function handleGoogleCredential(response) {
+    // Remove temp button if exists
+    const tempDiv = document.getElementById('g_id_temp');
+    if (tempDiv) tempDiv.remove();
+
+    if (!response.credential) {
+        showToast('Google Sign-In failed. No credential received.', 'error');
+        return;
+    }
+    try {
+        const res = await fetch(`${API}/auth/google`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ credential: response.credential })
+        });
+        const data = await res.json();
+        if (data.success) {
+            currentUser = data.user;
+            localStorage.setItem('auctionUser', JSON.stringify(currentUser));
+            updateAuthUI();
+            closeAuthModal();
+            showToast('Welcome, ' + currentUser.fullName + '! Signed in with Google.', 'success');
+        } else {
+            showToast(data.error || 'Google Sign-In failed.', 'error');
+        }
+    } catch (e) {
+        showToast('Server unavailable. Start the Java backend.', 'error');
+    }
 }
 
 function logout() {

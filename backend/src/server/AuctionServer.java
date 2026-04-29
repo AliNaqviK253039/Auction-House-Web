@@ -10,7 +10,9 @@ import models.AuctionItem;
 import models.Bid;
 
 import java.io.*;
+import java.net.HttpURLConnection;
 import java.net.InetSocketAddress;
+import java.net.URL;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -49,6 +51,7 @@ public class AuctionServer {
         // Register API routes
         server.createContext("/api/auth/login", new LoginHandler());
         server.createContext("/api/auth/register", new RegisterHandler());
+        server.createContext("/api/auth/google", new GoogleAuthHandler());
         server.createContext("/api/users", new UsersHandler());
         server.createContext("/api/items", new ItemsHandler());
         server.createContext("/api/bids", new BidsHandler());
@@ -248,6 +251,109 @@ public class AuctionServer {
                 sendJson(exchange, 201, "{\"success\":true,\"user\":" + userToJson(user) + "}");
             } else {
                 sendJson(exchange, 409, "{\"error\":\"Username already exists\"}");
+            }
+        }
+    }
+
+    /**
+     * Handles POST /api/auth/google — Google Sign-In token verification.
+     * Verifies the ID token with Google's tokeninfo endpoint (no external libs).
+     * Creates a new user or logs in an existing one based on Google profile.
+     */
+    private class GoogleAuthHandler implements HttpHandler {
+        @Override
+        public void handle(HttpExchange exchange) throws IOException {
+            if ("OPTIONS".equals(exchange.getRequestMethod())) {
+                addCorsHeaders(exchange);
+                exchange.sendResponseHeaders(204, -1);
+                return;
+            }
+            if (!"POST".equals(exchange.getRequestMethod())) {
+                sendJson(exchange, 405, "{\"error\":\"Method not allowed\"}");
+                return;
+            }
+
+            Map<String, String> body = parseJson(readBody(exchange));
+            String idToken = body.get("credential");
+
+            if (idToken == null || idToken.isEmpty()) {
+                sendJson(exchange, 400, "{\"error\":\"Google credential token is required\"}");
+                return;
+            }
+
+            // Verify the token with Google's tokeninfo endpoint
+            try {
+                URL url = new URL("https://oauth2.googleapis.com/tokeninfo?id_token=" + idToken);
+                HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+                conn.setRequestMethod("GET");
+                conn.setConnectTimeout(5000);
+                conn.setReadTimeout(5000);
+
+                int responseCode = conn.getResponseCode();
+                if (responseCode != 200) {
+                    sendJson(exchange, 401, "{\"error\":\"Invalid Google token\"}");
+                    return;
+                }
+
+                // Read Google's response
+                BufferedReader reader = new BufferedReader(
+                        new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8));
+                StringBuilder sb = new StringBuilder();
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    sb.append(line);
+                }
+                reader.close();
+
+                // Parse the Google token info
+                Map<String, String> tokenInfo = parseJson(sb.toString());
+                String email = tokenInfo.get("email");
+                String name = tokenInfo.get("name");
+                String googleId = tokenInfo.get("sub");
+
+                if (email == null || email.isEmpty()) {
+                    sendJson(exchange, 401, "{\"error\":\"Could not retrieve email from Google\"}");
+                    return;
+                }
+
+                // Use name from token, fallback to email prefix
+                if (name == null || name.isEmpty()) {
+                    name = email.split("@")[0];
+                }
+
+                // Check if user with this email already exists
+                List<User> allUsers = auctionService.getAllUsers();
+                User existingUser = null;
+                for (User u : allUsers) {
+                    if (email.equals(u.getEmail())) {
+                        existingUser = u;
+                        break;
+                    }
+                }
+
+                if (existingUser != null) {
+                    // User exists — log them in
+                    sendJson(exchange, 200, "{\"success\":true,\"user\":" + userToJson(existingUser) + "}");
+                } else {
+                    // Create new user from Google profile
+                    String username = email.split("@")[0].replaceAll("[^a-zA-Z0-9_]", "_");
+                    // Ensure unique username by appending google ID suffix
+                    String uniqueUsername = username + "_g" + googleId.substring(0, Math.min(4, googleId.length()));
+                    String randomPassword = "google_" + UUID.randomUUID().toString().substring(0, 8);
+
+                    User newUser = auctionService.registerUser(
+                            uniqueUsername, randomPassword, email, name, "bidder");
+
+                    if (newUser != null) {
+                        sendJson(exchange, 201, "{\"success\":true,\"user\":" + userToJson(newUser) + "}");
+                    } else {
+                        sendJson(exchange, 500, "{\"error\":\"Failed to create account\"}");
+                    }
+                }
+
+            } catch (Exception e) {
+                System.err.println("Google auth error: " + e.getMessage());
+                sendJson(exchange, 500, "{\"error\":\"Google authentication failed: " + escapeJson(e.getMessage()) + "\"}");
             }
         }
     }
